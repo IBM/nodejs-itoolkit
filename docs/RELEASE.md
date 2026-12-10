@@ -1,34 +1,59 @@
-# Release
+# Release Process
 
-To create a new release the developer first needs to run:
+Releases follow a two-phase flow: one or more **release candidates (RC)** are
+published first, then the **final release** is cut once the RC is validated.
 
-```sh
-npm run release
-```
+---
 
-This script will run [release-it](https://github.com/release-it/release-it) which will then prompt the user for the:
+## Phase 1 - Release Candidate
 
-1) version
-2) commit message
-3) tag name (NOTE: Tag name should follow the pattern v*.*.*)
+### 1. Bump the version to an RC
 
-release-it should then:
-
-- bump the version in the package.json and package-lock.json files
-- update CHANGELOG.md
-- make the release commit
-- create the tag
-
-From there the developer needs to:
-
-1) Review the changes made by release-it are as expected.
-2) Push the commit and tag to the main branch (requires proper authority)
+Run `npm version prerelease` to bump the version, create the commit, and create the RC tag (configured via `.npmrc`).
 
 ```sh
-git push --follow-tags origin master
+npm version prerelease
 ```
 
-Once the tag and commit is pushed to the main branch our [github action](../.github/workflows/publish.yml) will:
+### 2. Push the branch and RC tag
 
-1) Create the GH release
-2) Publish the release to NPM
+Tags must follow the `v*.*.*` pattern (the publish workflow is triggered by
+this pattern).
+
+```sh
+git push origin main
+git push origin $(git describe --tags --abbrev=0)
+```
+
+Pushing the tag triggers the [publish workflow](../.github/workflows/publish.yml),
+which creates a GitHub pre-release and publishes the package to npm under the
+`rc` dist-tag.
+
+---
+
+## Phase 2 - Final Release
+
+### 1. Copy the auto-generated changelog from GitHub
+
+After the RC tag is pushed, GitHub auto-generates release notes for that tag.
+Open the draft/pre-release on GitHub, copy the generated notes, and paste them
+as a new entry at the top of [`CHANGELOG.md`](../CHANGELOG.md).
+
+### 2. Bump the version to the final release
+
+Stage `CHANGELOG.md`, then run `npm version release` to convert the RC to the final release, commit the changes, and create the release tag.
+
+```sh
+git add CHANGELOG.md
+npm version release --force
+```
+
+### 3. Push the branch and tag
+
+```sh
+git push origin main
+git push origin $(git describe --tags --abbrev=0)
+```
+
+Pushing the tag triggers the [publish workflow](../.github/workflows/publish.yml),
+which creates the GitHub release and publishes the package to npm.
